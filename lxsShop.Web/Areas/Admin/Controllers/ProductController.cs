@@ -1,8 +1,7 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
-using AutoMapper;
 using Entitys;
 using FineUICore;
 using lxsShop.Repository;
@@ -18,6 +17,7 @@ namespace lxsShop.Web.Areas.Admin.Controllers
 
 
     [Area("Admin")]
+    [Authorize]
     public class ProductController : BaseController
     {
 
@@ -47,23 +47,20 @@ namespace lxsShop.Web.Areas.Admin.Controllers
         #region 商品类别
 
 
-        private static List<goods_catsViewModel> _resultNew;
-
-        [Authorize]
         public IActionResult Category()
         {
             LogManager.Info("记录一次消息");
 
             var post = goods_catsservice.FindAll();
             var result = post.MapTo<List<goods_catsViewModel>>();
-            _resultNew = new List<goods_catsViewModel>();
-            ResolveCollection(result, null,0, 0);
+            var resultNew = new List<goods_catsViewModel>();
+            ResolveCollection(result, resultNew, 0, 0);
 
-            return View(_resultNew);
+            return View(resultNew);
         }
 
 
-        private static int ResolveCollection(List<goods_catsViewModel> result, goods_catsViewModel parentMenu,long parentId, int level)
+        private static int ResolveCollection(List<goods_catsViewModel> result, List<goods_catsViewModel> resultNew, long parentId, int level)
         {
             int count = 0;
 
@@ -71,10 +68,10 @@ namespace lxsShop.Web.Areas.Admin.Controllers
             {
                 count++;
                 goodsCatsViewModel.TreeLevel = level;
-                _resultNew.Add(goodsCatsViewModel);
+                resultNew.Add(goodsCatsViewModel);
 
                 level++;
-                ResolveCollection(result, goodsCatsViewModel, goodsCatsViewModel.catId, level);
+                ResolveCollection(result, resultNew, goodsCatsViewModel.catId, level);
                 level--;
             }
 
@@ -149,9 +146,9 @@ namespace lxsShop.Web.Areas.Admin.Controllers
             // DeptHelper.Reload();
             var post = goods_catsservice.FindAll();
             var result = post.MapTo<List<goods_catsViewModel>>();
-            _resultNew = new List<goods_catsViewModel>();
-            ResolveCollection(result, null, 0, 0);
-            UIHelper.Grid("Grid1").DataSource(_resultNew, Grid1_fields);
+            var resultNew = new List<goods_catsViewModel>();
+            ResolveCollection(result, resultNew, 0, 0);
+            UIHelper.Grid("Grid1").DataSource(resultNew, Grid1_fields);
 
 
             return UIHelper.Result();
@@ -164,12 +161,11 @@ namespace lxsShop.Web.Areas.Admin.Controllers
         #region 商品类别 新增
 
 
-        [Authorize]
         public IActionResult CategoryNew()
         {
             var post = goods_catsservice.FindAll();
             var result = post.MapTo<List<goods_catsViewModel>>();
-            _resultNew = new List<goods_catsViewModel>();
+            var resultNew = new List<goods_catsViewModel>();
 
             var root =  new goods_catsViewModel();
             root.parentId = -1;
@@ -177,10 +173,10 @@ namespace lxsShop.Web.Areas.Admin.Controllers
             root.catName = "--根节点--";
             result.Add(root);
          
-            ResolveCollection(result, null, -1,0);
+            ResolveCollection(result, resultNew, -1, 0);
 
 
-            ViewBag.DeptDataSource = _resultNew;
+            ViewBag.DeptDataSource = resultNew;
             return View();
         }
 
@@ -243,7 +239,7 @@ namespace lxsShop.Web.Areas.Admin.Controllers
 
             var post = goods_catsservice.FindAll();
             var result = post.MapTo<List<goods_catsViewModel>>();
-            _resultNew = new List<goods_catsViewModel>();
+            var resultNew = new List<goods_catsViewModel>();
 
             var root = new goods_catsViewModel();
             root.parentId = -1;
@@ -251,9 +247,9 @@ namespace lxsShop.Web.Areas.Admin.Controllers
             root.catName = "--根节点--";
             result.Add(root);
 
-            ResolveCollection(result, null, -1, 0);
+            ResolveCollection(result, resultNew, -1, 0);
 
-            ViewBag.DeptDataSource = _resultNew;
+            ViewBag.DeptDataSource = resultNew;
 
 
             return View(current.MapTo<goods_catsViewModel>());

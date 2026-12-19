@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Text;
 using System.Threading.Tasks;
@@ -27,49 +27,43 @@ namespace lxsShop.NewServices.Implements
             var res = new ApiResult<AdminUsers>() { statusCode = (int)ApiEnum.Error };
             try
             {
+                if (parm == null || string.IsNullOrWhiteSpace(parm.loginName) || string.IsNullOrEmpty(parm.loginPwd))
+                {
+                    res.message = "用户名或密码不能为空";
+                    return res;
+                }
+
                 var model = await Db.Queryable<AdminUsers>()
                         .Where(m => m.loginName == parm.loginName).FirstAsync();
 
-
-                try
+                //一个IP 5分钟用户名密码错误10次，拒绝登录
+                var dt = DateTime.Now.AddMinutes(-5);
+                var fail = await Db.Queryable<log_logins>().Where(c => c.loginIp == IP && c.loginTime > dt).CountAsync();
+                if (fail >= 10)
                 {
-                    //一个IP 5分钟用户名密码错误10次，拒绝登录
-                    var dt = DateTime.Now.AddMinutes(-5);
-                    var fail = Db.Queryable<log_logins>().Where(c => c.loginIp == IP && c.loginTime > dt).Count();
-                    if (fail >= 10)
-                    {
-                        res.message = "服务器忙~";
-                        return res;
-                    }
+                    res.message = "服务器忙~";
+                    return res;
                 }
-                catch (Exception e)
-                {
-                    Console.WriteLine(e);
-                    throw;
-                }
-              
-
-
 
                 if (model == null)
                 {
-                    log_loginsDb.Insert(new log_logins { LoginUser = parm.loginName, PASSWord = parm.loginPwd, loginIp = IP,loginTime = DateTime.Now });
+                    await log_loginsDb.InsertAsync(new log_logins { LoginUser = parm.loginName, PASSWord = "***", loginIp = IP, loginTime = DateTime.Now });
 
-                    res.message = "账号错误";
+                    res.message = "账号或密码错误";
                     return res;
                 }
-             
-                if (!model.loginPwd.Equals(parm.loginPwd.MDString()))// MD5加密
+
+                if (!string.Equals(model.loginPwd, parm.loginPwd.MDString(), StringComparison.OrdinalIgnoreCase))// MD5加密
                 {
-                    log_loginsDb.Insert(new log_logins { LoginUser = parm.loginName, PASSWord = parm.loginPwd, loginIp = IP, loginTime = DateTime.Now });
+                    await log_loginsDb.InsertAsync(new log_logins { LoginUser = parm.loginName, PASSWord = "***", loginIp = IP, loginTime = DateTime.Now });
 
-                    res.message = "密码错误~";
+                    res.message = "账号或密码错误~";
                     return res;
                 }
-             
+
                 //修改登录时间
                 model.LastLoginTime = DateTime.Now;
-                AdminUsersDb.Update(model);
+                await AdminUsersDb.UpdateAsync(model);
 
 
 
@@ -127,23 +121,26 @@ namespace lxsShop.NewServices.Implements
 
             try
             {
-                //修改，判断用户是否和其它的重复
-                var isExisteName = await Db.Queryable<AdminUsers>().AnyAsync(m => m.loginName == parm.loginName && m.loginPwd != parm.loginPwd.MDString());
-                if (isExisteName)
+                if (parm == null || string.IsNullOrWhiteSpace(parm.loginName) || string.IsNullOrEmpty(parm.loginPwd) || string.IsNullOrEmpty(NewPwd))
+                {
+                    res.message = "参数无效~";
+                    res.statusCode = (int)ApiEnum.ParameterError;
+                    return res;
+                }
+
+                var existingUser = await Db.Queryable<AdminUsers>().FirstAsync(m => m.loginName == parm.loginName);
+                if (existingUser == null || !string.Equals(existingUser.loginPwd, parm.loginPwd.MDString(), StringComparison.OrdinalIgnoreCase))
                 {
                     res.message = "旧密码错误~";
                     res.statusCode = (int)ApiEnum.ParameterError;
-                    return await Task.Run(() => res);
+                    return res;
                 }
 
-                parm.loginPwd = NewPwd.MDString();
-        
-               
-
+                var newHash = NewPwd.MDString();
                 var dbres = await Db.Updateable<AdminUsers>().SetColumns(m => new AdminUsers()
                 {
-                    loginPwd = parm.loginPwd
-                }).Where(m => m.loginName == parm.loginName).ExecuteCommandAsync();
+                    loginPwd = newHash
+                }).Where(m => m.ID == existingUser.ID).ExecuteCommandAsync();
                 if (dbres > 0)
                 {
                     res.statusCode = (int)ApiEnum.Status;

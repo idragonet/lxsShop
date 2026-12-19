@@ -1,12 +1,12 @@
-﻿using Microsoft.AspNetCore.Mvc;
+using System.Text.Json;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
 using System;
-using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using FineUICore;
-using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Hosting;
 
@@ -14,101 +14,78 @@ namespace lxsShop.Web.Areas.Admin.Controllers
 {
 
     [Area("Admin")]
+    [Authorize]
     public class FileUploadController : Controller
     {
-        private IHostEnvironment hostingEnv;
+        private static readonly HashSet<string> AllowedExtensions = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            ".jpg", ".jpeg", ".png", ".gif", ".bmp"
+        };
+
+        private const long MaxUploadSizeBytes = 10 * 1024 * 1024;
+
+        private readonly IHostEnvironment hostingEnv;
 
         public FileUploadController(IHostEnvironment env)
         {
             hostingEnv = env;
         }
 
+        [HttpPost]
         public async Task UeditorUpload([FromForm] IFormCollection formData)
         {
-            
+            var files = formData?.Files;
+            long size = files?.Sum(f => f.Length) ?? 0;
 
-            // var files = Request.Form.Files;
-            var files = formData.Files;//等价于Request.Form.Files
-            long size = files.Sum(f => f.Length);
+            Response.ContentType = "text/plain; charset=utf-8";
 
-
-            string callback = Request.Query["callback"];
-            string editorId = Request.Query["editorid"];
-            if (files != null && size > 0)
+            if (files == null || files.Count == 0 || size <= 0)
             {
-                var file = files[0];
-                string fileDir = Path.Combine(PageContext.MapWebPath("~/uploads/" ), DateTime.Now.ToString("yyyyMM"));
-                if (!Directory.Exists(fileDir))
-                {
-                    Directory.CreateDirectory(fileDir);
-                }
-
-                string fileExt = Path.GetExtension(file.FileName);
-                string newFileName = DateTime.Now.ToString("yyyyMMddHHmmssfff") + fileExt;
-                string filePath = Path.Combine(fileDir, newFileName);
-                using (FileStream fs = new FileStream(filePath, FileMode.Create))
-                {
-                    await file.CopyToAsync(fs);
-                }
-
-
-                string URL = "/uploads/" + DateTime.Now.ToString("yyyyMM") +"/" + newFileName;
-                var fileInfo = getUploadInfo(URL, file.FileName,
-                    Path.GetFileName(filePath), file.Length, fileExt);
-                string json = BuildJson(fileInfo);
-
-                Response.ContentType = "text/plain; charset=utf-8";
-                if (callback != null)
-                {
-                    await Response.WriteAsync(String.Format("<script>{0}(JSON.parse(\"{1}\"));</script>", callback,
-                        json));
-                }
-                else
-                {
-                    await Response.WriteAsync(json);
-                }
-
+                await Response.WriteAsync(JsonSerializer.Serialize(new { state = "请选择上传文件" }));
+                return;
             }
 
-        }
-
-         private string BuildJson(Hashtable info)
-        {
-            List<string> fields = new List<string>();
-            string[] keys = new string[] {"originalName", "name", "url", "size", "state", "type"};
-            for (int i = 0; i < keys.Length; i++)
+            var file = files[0];
+            if (file.Length <= 0 || file.Length > MaxUploadSizeBytes)
             {
-                if (keys[i] == "size")
-                {
-                    fields.Add(String.Format("\"{0}\": {1}", keys[i], info[keys[i]]));
-                }
-                else
-                {
-                    fields.Add(String.Format("\"{0}\": \"{1}\"", keys[i], info[keys[i]]));
-                }
+                await Response.WriteAsync(JsonSerializer.Serialize(new { state = "文件大小超出限制" }));
+                return;
             }
 
-            return "{" + String.Join(",", fields) + "}";
-        } 
-      
+            string fileExt = Path.GetExtension(file.FileName);
+            if (string.IsNullOrEmpty(fileExt) || !AllowedExtensions.Contains(fileExt))
+            {
+                await Response.WriteAsync(JsonSerializer.Serialize(new { state = "不允许的文件类型" }));
+                return;
+            }
 
-        /**
-       * 获取上传信息
-       * @return Hashtable
-       */
-        private Hashtable getUploadInfo(string URL, string originalName, string name, long size, string type,
-            string state = "SUCCESS")
-        {
-            Hashtable infoList = new Hashtable();
+            string monthFolder = DateTime.Now.ToString("yyyyMM");
+            string fileDir = Path.Combine(PageContext.MapWebPath("~/uploads/"), monthFolder);
+            if (!Directory.Exists(fileDir))
+            {
+                Directory.CreateDirectory(fileDir);
+            }
 
-            infoList.Add("state", state);
-            infoList.Add("url", URL);
-            infoList.Add("originalName", originalName);
-            infoList.Add("name", Path.GetFileName(URL));
-            infoList.Add("size", size);
-            infoList.Add("type", Path.GetExtension(originalName));
+            string safeFileExt = fileExt.ToLowerInvariant();
+            string newFileName = DateTime.Now.ToString("yyyyMMddHHmmssfff") + "_" + Guid.NewGuid().ToString("N").Substring(0, 8) + safeFileExt;
+            string filePath = Path.Combine(fileDir, newFileName);
+            using (FileStream fs = new FileStream(filePath, FileMode.Create))
+            {
+                await file.CopyToAsync(fs);
+            }
 
-            return infoList;
+            string url = "/uploads/" + monthFolder + "/" + newFileName;
+            var payload = new
+            {
+                state = "SUCCESS",
+                url,
+                originalName = Path.GetFileName(file.FileName),
+                name = newFileName,
+                size = file.Length,
+                type = safeFileExt
+            };
+
+            await Response.WriteAsync(JsonSerializer.Serialize(payload));
         }
     }
 }

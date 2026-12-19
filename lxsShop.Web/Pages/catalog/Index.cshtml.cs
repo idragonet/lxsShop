@@ -1,23 +1,14 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
-using System.Net;
-using System.Net.Http;
-using System.Text;
 using System.Threading.Tasks;
-using HtmlAgilityPack;
 using lxsShop.NewServices;
 using lxsShop.NewServices.Interfaces;
 using lxsShop.ViewModel;
 using lxsShop.Web.Extension;
-using Masuit.Tools;
 using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Http.Extensions;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
-using Newtonsoft.Json;
-using Newtonsoft.Json.Linq;
 
 namespace lxsShop.Web.Pages.catalog
 {
@@ -40,7 +31,7 @@ namespace lxsShop.Web.Pages.catalog
         public List<goods_catsViewModel> goods_cats_top1 { get; set; }
         public List<goods_catsViewModel> goods_cats { get; set; }
 
-        public List<goods_catsViewModel> list_class3 { get; set; } //Èı¼¶·ÖÀà
+        public List<goods_catsViewModel> list_class3 { get; set; } //ä¸‰çº§åˆ†ç±»
 
         public List<goodsViewModel> goods { get; set; }
 
@@ -53,59 +44,45 @@ namespace lxsShop.Web.Pages.catalog
         public long TotalPages { get; set; }
         public long CurrentPage { get; set; }
         public string CatName { get; set; }
-        public string Ö½ÖÊ²úÆ·Ä¿Â¼ { get; set; }
+        public string çº¸è´¨äº§å“ç›®å½• { get; set; }
 
         public async Task<IActionResult> OnGetAsync()
         {
-            if (pages == null) pages = 1;
+            if (pages == null || pages < 1) pages = 1;
 
-            if (IsAjax(HttpContext.Request))
-            {
-                var web = new HtmlWeb();
-                var doc = web.Load(Request.GetDisplayUrl());
-                var titleNode = doc.DocumentNode.SelectSingleNode("//div[@id='products_list']");
-                return Content(titleNode.InnerHtml);
-            }
-
-            ViewData["Title"] = "²úÆ·Àà±ğ ";
-            ViewData["keywords"] = "²úÆ·Àà±ğ ";
-
+            ViewData["Title"] = "äº§å“ç±»åˆ« ";
             ViewData["keywords"] = await _sysconfigsserver.GetKeyAsync("keywords");
             ViewData["description"] = await _sysconfigsserver.GetKeyAsync("description");
 
-            Ö½ÖÊ²úÆ·Ä¿Â¼ = await _sysconfigsserver.GetKeyAsync("Ö½ÖÊ²úÆ·Ä¿Â¼");
+            çº¸è´¨äº§å“ç›®å½• = await _sysconfigsserver.GetKeyAsync("çº¸è´¨äº§å“ç›®å½•");
 
             var post = await _goodscatsserver.GetPagesAsync(new PageParm() {limit = 40, attr = 0, where = "parentId"});
-            goods_cats_top1 = post.data.Items.MapTo<List<goods_catsViewModel>>().OrderByDescending(x => x.catSort)
+            goods_cats_top1 = (post?.data?.Items).MapTo<List<goods_catsViewModel>>().OrderByDescending(x => x.catSort)
                 .ToList();
-            //.OrderByDescending(x=>x.catSort).ToList();
 
             var post2 = await _goodscatsserver.GetPagesAsync(new PageParm() {limit = 10000});
-            goods_cats = post2.data.Items.MapTo<List<goods_catsViewModel>>().OrderByDescending(x => x.catSort).ToList();
-
+            goods_cats = (post2?.data?.Items).MapTo<List<goods_catsViewModel>>().OrderByDescending(x => x.catSort).ToList();
 
             //class3
             var class3 =
                 await _goodscatsserver.GetPagesAsync(new PageParm() {limit = 300, attr = ID, where = "class3"});
-            if (class3 != null && class3.data != null)
+            if (class3?.data?.Items != null)
             {
                 list_class3 = class3.data.Items.MapTo<List<goods_catsViewModel>>().OrderByDescending(x => x.catSort)
                     .ToList();
             }
 
-            
-
-
-            //µ±Ç°Àà±ğÊÇÒ»¼¶µÄÊ±ºò¶ÁÈ¡ÉÌÆ·
+            //å½“å‰ç±»åˆ«æ˜¯ä¸€çº§çš„æ—¶å€™è¯»å–å•†å“
             var postgoods = new ApiResult<Page<goodsViewModel>>();
             var catList = goods_cats.Where(t => t.catId == ID && t.parentId == 0).ToList();
+            int currentPageInt = Math.Max(1, pages.Value);
             if (catList.Count > 0)
             {
                 CatName = catList[0].catName;
                 catList = goods_cats.Where(t => t.parentId == ID).ToList();
-                var catLong = catList.Select(t => t.catId).ToList();//¼ÓÔØ¶ş¼¶·ÖÀàID
+                var catLong = catList.Select(t => t.catId).ToList();//åŠ è½½äºŒçº§åˆ†ç±»ID
 
-                for (int i = 0; i < catLong.Count; i++)//¼ÓÔØÈı¼¶·ÖÀàID
+                for (int i = 0; i < catLong.Count; i++)//åŠ è½½ä¸‰çº§åˆ†ç±»ID
                 {
                     var cat3List = goods_cats.Where(t => t.parentId == catLong[i] ).ToList();
                     catLong.AddRange(cat3List.Select(t => t.catId).ToList());
@@ -113,10 +90,10 @@ namespace lxsShop.Web.Pages.catalog
 
                 postgoods = await _goodserver.GetPagesAsync(new PageParm()
                 {
-                    limit = 16, page = Convert.ToInt16(pages), IdList = catLong, field = "ordering DESC,CreateDate DESC"
+                    limit = 16, page = currentPageInt, IdList = catLong, field = "ordering DESC,CreateDate DESC"
                 });
             }
-            else //µ±Ç°Àà±ğÊÇ¶ş¼¶¡¢Èı¼¶µÄÊ±ºò¶ÁÈ¡ÉÌÆ·
+            else //å½“å‰ç±»åˆ«æ˜¯äºŒçº§ã€ä¸‰çº§çš„æ—¶å€™è¯»å–å•†å“
             {
                 var cat3List2 = goods_cats.Where(t => t.parentId == ID).ToList();
                 var catLong2 = cat3List2.Select(t => t.catId).ToList();
@@ -124,22 +101,27 @@ namespace lxsShop.Web.Pages.catalog
                  postgoods = await _goodserver.GetPagesAsync(new PageParm()
                 {
                     limit = 16,
-                    page = Convert.ToInt16(pages),
+                    page = currentPageInt,
                     IdList = catLong2,
                     field = "ordering DESC,CreateDate DESC"
                 });
 
                 catList = goods_cats.Where(t => t.catId == ID).ToList();
-                CatName = catList[0].catName;
+                CatName = catList.Count > 0 ? catList[0].catName : "äº§å“ä¸­å¿ƒ";
             }
 
-            goods = postgoods.data.Items.MapTo<List<goodsViewModel>>();
-            GoodsCount = postgoods.data.TotalItems;
-            TotalPages = postgoods.data.TotalPages;
-            CurrentPage = postgoods.data.CurrentPage;
+            goods = postgoods.data?.Items.MapTo<List<goodsViewModel>>() ?? new List<goodsViewModel>();
+            GoodsCount = postgoods.data?.TotalItems ?? 0;
+            TotalPages = postgoods.data?.TotalPages ?? 0;
+            CurrentPage = postgoods.data?.CurrentPage ?? currentPageInt;
             ViewData["Title"] = CatName + " - " + await _sysconfigsserver.GetKeyAsync("Title");
 
-            return null;
+            if (IsAjax(HttpContext.Request))
+            {
+                return Partial("_ProductsList", this);
+            }
+
+            return Page();
         }
 
 

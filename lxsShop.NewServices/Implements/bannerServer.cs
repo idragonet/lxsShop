@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Text;
 using System.Threading.Tasks;
@@ -12,6 +12,18 @@ namespace lxsShop.NewServices.Implements
     public class bannerServer : BaseService<banner>, IbannerServer
     {
 
+
+        private static readonly IReadOnlyDictionary<string, string> AllowedSortColumns =
+            new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["ID"] = "ID",
+                ["Img"] = "Img",
+                ["URL"] = "URL",
+                ["Title"] = "Title",
+                ["BackgroundColor"] = "BackgroundColor",
+                ["BannerOrder"] = "BannerOrder",
+                ["CreateDate"] = "CreateDate"
+            };
 
         /// <summary>
         /// 添加
@@ -72,9 +84,10 @@ namespace lxsShop.NewServices.Implements
             try
             {
                 
+                    var safeOrderBy = SqlOrderByGuard.BuildOrderBy(parm.field, parm.order, AllowedSortColumns);
                     res.data = await Db.Queryable<banner>()
                         .WhereIF(parm.id != 0, g => g.ID == parm.id)
-                        .OrderByIF(!string.IsNullOrEmpty(parm.field), parm.field + " " + parm.order)
+                        .OrderByIF(!string.IsNullOrEmpty(safeOrderBy), safeOrderBy)
                         .ToPageAsync(parm.page, parm.limit);
                 
 

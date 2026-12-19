@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -14,6 +14,7 @@ using Microsoft.AspNetCore.Authorization;
 namespace lxsShop.Web.Areas.Admin.Controllers
 {
     [Area("Admin")]
+    [Authorize]
     public class SysConfigsController : lxsShop.Web.Controllers.BaseController
     {
 
@@ -31,7 +32,6 @@ namespace lxsShop.Web.Areas.Admin.Controllers
         #region 显示、删除
 
 
-        [Authorize]
         public async Task<IActionResult> Index([FromQuery] PageParm request)
         {
             request.limit = 20;
@@ -76,7 +76,6 @@ namespace lxsShop.Web.Areas.Admin.Controllers
 
 
 
-        [Authorize]
         public IActionResult New()
         {
             //ViewBag.DataSource = _goodserver.GetPagesAsync(new PageParm()).Result.data.Items;
@@ -117,10 +116,13 @@ namespace lxsShop.Web.Areas.Admin.Controllers
         #region 编辑
 
 
-        [Authorize]
         public async Task<IActionResult> Edit(int id)
         {
             var post = await _sysconfigsserver.GetPagesAsync(new PageParm { id = id });
+            if (post.data?.Items == null || post.data.Items.Count == 0)
+            {
+                return Content("无效参数！");
+            }
            
             return View(post.data.Items[0]);
         }

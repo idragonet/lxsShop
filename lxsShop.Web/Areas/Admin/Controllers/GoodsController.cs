@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -12,17 +12,16 @@ using lxsShop.Repository;
 using lxsShop.Services;
 using lxsShop.ViewModel;
 using lxsShop.Web.Extension;
-using Masuit.Tools.Media;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Newtonsoft.Json.Linq;
 using DbFactory = lxsShop.NewServices.DbFactory;
-using Image = System.Drawing.Image;
 
 namespace lxsShop.Web.Areas.Admin.Controllers
 {
     [Area("Admin")]
+    [Authorize]
     public class GoodsController : lxsShop.Web.Controllers.BaseController
     {
         private readonly IgoodServer _goodserver;
@@ -123,24 +122,21 @@ namespace lxsShop.Web.Areas.Admin.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> ModClass_Click(JArray selected,long catid)
         {
+            if (selected == null || selected.Count == 0)
+            {
+                ShowNotify("没有选择行.", MessageBoxIcon.Warning);
+                return UIHelper.Result();
+            }
+            if (catid <= 0)
+            {
+                ShowNotify("请选择正确类别.", MessageBoxIcon.Warning);
+                return UIHelper.Result();
+            }
+
             var goodsList = new List<long>();
             foreach (JArray item in selected)
             {
                 goodsList.Add(Convert.ToInt64(item[0]));
-
-                /*sb.AppendFormat("<tr><td>{0}</td><td>{1}</td><td>{2}</td><td>{3}</td></tr>",
-                    item[0], item[1],
-                    Convert.ToInt32(item[2].ToString()) == 1 ? "男" : "女",
-                    item[3]);*/
-            }
-
-            if (selected.Count == 0)
-            {
-                ShowNotify("没有选择行.", MessageBoxIcon.Warning);
-            }
-            if (catid<= 0)
-            {
-                ShowNotify("请选择正确类别.", MessageBoxIcon.Warning);
             }
 
             var post = await _goodserver.ModifyCatAsync(catid, goodsList);
@@ -194,18 +190,17 @@ namespace lxsShop.Web.Areas.Admin.Controllers
         }*/
 
 
-        [Authorize]
         public async Task<IActionResult> Index([FromQuery] PageParm request)
         {
             var postcat = await _goodscatsserver.GetPagesAsync(new PageParm() { limit = 10000 });
             var result = postcat.data.Items.MapTo<List<goods_catsViewModel>>();
-            _resultNew = new List<goods_catsViewModel>();
+            var resultNew = new List<goods_catsViewModel>();
 
             var root = new goods_catsViewModel { parentId = -1, catId = 0, catName = "--根节点--" };
             result.Add(root);
 
-            ResolveCollection(result, null, -1, 0);
-            ViewBag.goods_catsDataSource = _resultNew;
+            ResolveCollection(result, resultNew, -1, 0);
+            ViewBag.goods_catsDataSource = resultNew;
 
 
             request.limit = 50;
@@ -338,10 +333,7 @@ namespace lxsShop.Web.Areas.Admin.Controllers
 
         #region 新增
 
-        private static List<goods_catsViewModel> _resultNew;
-
-
-        private static int ResolveCollection(List<goods_catsViewModel> result, goods_catsViewModel parentMenu,
+        private static int ResolveCollection(List<goods_catsViewModel> result, List<goods_catsViewModel> resultNew,
             long parentId, int level)
         {
             int count = 0;
@@ -350,10 +342,10 @@ namespace lxsShop.Web.Areas.Admin.Controllers
             {
                 count++;
                 goodsCatsViewModel.TreeLevel = level;
-                _resultNew.Add(goodsCatsViewModel);
+                resultNew.Add(goodsCatsViewModel);
 
                 level++;
-                ResolveCollection(result, goodsCatsViewModel, goodsCatsViewModel.catId, level);
+                ResolveCollection(result, resultNew, goodsCatsViewModel.catId, level);
                 level--;
             }
 
@@ -361,18 +353,17 @@ namespace lxsShop.Web.Areas.Admin.Controllers
         }
 
 
-        [Authorize]
         public async Task<IActionResult> New()
         {
             var post = await _goodscatsserver.GetPagesAsync(new PageParm() {limit = 10000 });
             var result = post.data.Items.MapTo<List<goods_catsViewModel>>();
-            _resultNew = new List<goods_catsViewModel>();
+            var resultNew = new List<goods_catsViewModel>();
 
             var root = new goods_catsViewModel {parentId = -1, catId = 0, catName = "--根节点--"};
             result.Add(root);
 
-            ResolveCollection(result, null, -1, 0);
-            ViewBag.goods_catsDataSource = _resultNew;
+            ResolveCollection(result, resultNew, -1, 0);
+            ViewBag.goods_catsDataSource = resultNew;
 
 
             var post2 = await _brandsserver.GetPagesAsync(new PageParm()
@@ -447,7 +438,7 @@ namespace lxsShop.Web.Areas.Admin.Controllers
                 goods.goodsSeoKeywords = goodsview.goodsSeoKeywords;
                 goods.goodsSn = goodsview.goodsSn;
                 goods.goodsName = goodsview.goodsName;
-                goods.goodsDesc = text;
+                goods.goodsDesc = HtmlSanitizerHelper.Sanitize(text);
                 goods.ordering = goodsview.goodsId;
 
 
@@ -481,20 +472,19 @@ namespace lxsShop.Web.Areas.Admin.Controllers
         #region 编辑
 
 
-        [Authorize]
         public async Task<IActionResult> Edit(int id)
         {
             var post = await _goodscatsserver.GetPagesAsync(new PageParm { limit = 10000 });
             var result = post.data.Items.MapTo<List<goods_catsViewModel>>();
 
 
-            _resultNew = new List<goods_catsViewModel>();
+            var resultNew = new List<goods_catsViewModel>();
 
             var root = new goods_catsViewModel { parentId = -1, catId = 0, catName = "--根节点--" };
             result.Add(root);
 
-            ResolveCollection(result, null, -1, 0);
-            ViewBag.goods_catsDataSource = _resultNew;
+            ResolveCollection(result, resultNew, -1, 0);
+            ViewBag.goods_catsDataSource = resultNew;
 
 
             var post2 = await _brandsserver.GetPagesAsync(new PageParm()
@@ -504,12 +494,12 @@ namespace lxsShop.Web.Areas.Admin.Controllers
             ViewBag.brands_DataSource = post2.data.Items;
 
 
-            var good = _goodserver.GetPagesAsync(new PageParm {id = id});
-            if (good.Result.data.Items.Count==0) return Content("无效参数！");
+            var good = await _goodserver.GetPagesAsync(new PageParm { id = id });
+            if (good.data?.Items == null || good.data.Items.Count == 0) return Content("无效参数！");
 
-            ViewBag.goodsDesc = good.Result.data.Items[0].goodsDesc;
+            ViewBag.goodsDesc = good.data.Items[0].goodsDesc;
 
-            return View(good.Result.data.Items[0]);
+            return View(good.data.Items[0]);
         }
 
 
@@ -537,28 +527,7 @@ namespace lxsShop.Web.Areas.Admin.Controllers
                     }
                     else
                     {
-                        string fileExt = Path.GetExtension(filePhoto.FileName);
-                        string fileDir = Path.Combine(PageContext.MapWebPath("~/uploads/"),
-                            DateTime.Now.ToString("yyyyMM"));
-                        if (!Directory.Exists(fileDir))
-                        {
-                            Directory.CreateDirectory(fileDir);
-                        }
-
-                        string newFileName = DateTime.Now.ToString("yyyyMMddHHmmssfff") + fileExt;
-                        string newFileName300 = DateTime.Now.ToString("yyyyMMddHHmmssfff") + fileExt + "_300.jpg";
-                        string newFileName100 = DateTime.Now.ToString("yyyyMMddHHmmssfff") + fileExt + "_100.jpg";
-                        string filePath = Path.Combine(fileDir, newFileName);
-                        using (var stream = new FileStream(filePath, FileMode.Create))
-                        {
-                            filePhoto.CopyTo(stream);
-                        }
-
-
-                        new ThumbnailImage().MakeThumbnail(filePath, Path.Combine(fileDir, newFileName300), 300, 300);
-                        new ThumbnailImage().MakeThumbnail(filePath, Path.Combine(fileDir, newFileName100), 100, 100);
-
-                        goods.goodsImg = "/" + DateTime.Now.ToString("yyyyMM") + "/" + newFileName;
+                        goods.goodsImg = UtilsShop.SavePic(filePhoto, PageContext.MapWebPath("~/uploads/"));
                     }
                 }
 
@@ -574,7 +543,7 @@ namespace lxsShop.Web.Areas.Admin.Controllers
                 goods.goodsSeoKeywords = goodsview.goodsSeoKeywords;
                 goods.goodsSn = goodsview.goodsSn;
                 goods.goodsName = goodsview.goodsName;
-                goods.goodsDesc = text;
+                goods.goodsDesc = HtmlSanitizerHelper.Sanitize(text);
                 goods.goodsId = goodsview.goodsId;
                 goods.ordering = goodsview.ordering;
 

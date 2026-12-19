@@ -1,14 +1,18 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text;
 using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Mvc.RazorPages;
 
 namespace lxsShop.Common.ImgHelper
 {
     public class UtilsShop
     {
+        private static readonly HashSet<string> AllowedImageExtensions = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            ".jpg", ".jpeg", ".png", ".gif", ".bmp"
+        };
+
         /// <summary>
         /// 保存标准规格商品图片
         /// </summary>
@@ -17,16 +21,22 @@ namespace lxsShop.Common.ImgHelper
         /// <returns></returns>
         public static string SavePic(IFormFile filePhoto, string fileuploadsDir)
         {
-            string fileExt = Path.GetExtension(filePhoto.FileName);
-            string fileDir = Path.Combine(fileuploadsDir, DateTime.Now.ToString("yyyyMM"));
+            string fileExt = (Path.GetExtension(filePhoto.FileName) ?? string.Empty).ToLowerInvariant();
+            if (!AllowedImageExtensions.Contains(fileExt))
+            {
+                throw new InvalidOperationException("不支持的图片文件扩展名");
+            }
+
+            string monthDir = DateTime.Now.ToString("yyyyMM");
+            string fileDir = Path.Combine(fileuploadsDir, monthDir);
             if (!Directory.Exists(fileDir))
             {
                 Directory.CreateDirectory(fileDir);
             }
 
-            string newFileName = DateTime.Now.ToString("yyyyMMddHHmmssfff") + fileExt;
-            string newFileName300 = DateTime.Now.ToString("yyyyMMddHHmmssfff") + fileExt + "_300.jpg";
-            string newFileName100 = DateTime.Now.ToString("yyyyMMddHHmmssfff") + fileExt + "_100.jpg";
+            string newFileName = DateTime.Now.ToString("yyyyMMddHHmmssfff") + "_" + Guid.NewGuid().ToString("N").Substring(0, 8) + fileExt;
+            string newFileName300 = newFileName + "_300.jpg";
+            string newFileName100 = newFileName + "_100.jpg";
             string filePath = Path.Combine(fileDir, newFileName);
             using (var stream = new FileStream(filePath, FileMode.Create))
             {
@@ -37,7 +47,7 @@ namespace lxsShop.Common.ImgHelper
             new ThumbnailImage().MakeThumbnail(filePath, Path.Combine(fileDir, newFileName100), 100, 100);
 
 
-            return "/" + DateTime.Now.ToString("yyyyMM") + "/" + newFileName;
+            return "/" + monthDir + "/" + newFileName;
         }
 
 

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -21,6 +21,7 @@ namespace lxsShop.Web.Areas.Admin.Controllers
 
 
     [Area("Admin")]
+    [Authorize]
     public class HomeController : BaseController
     {
 
@@ -39,12 +40,11 @@ namespace lxsShop.Web.Areas.Admin.Controllers
         [HttpGet]
         public string Get()
         {
-            var remoteIpAddress = HttpContext.Connection.RemoteIpAddress;
-            return remoteIpAddress.ToString();
+            var remoteIpAddress = HttpContext.Connection?.RemoteIpAddress;
+            return remoteIpAddress?.ToString() ?? string.Empty;
         }
 
 
-        [Authorize]
         public async Task<IActionResult> Index()
         {
             LoadTreeMenuData();
@@ -68,7 +68,17 @@ namespace lxsShop.Web.Areas.Admin.Controllers
 
         public async Task<IActionResult> PassWord()
         {
-            var post = await _adminUsersserverr.GetPagesAsync(new PageParm{key = User.Identity.Name });
+            var currentUser = User.Identity?.Name;
+            if (string.IsNullOrEmpty(currentUser))
+            {
+                return Challenge();
+            }
+
+            var post = await _adminUsersserverr.GetPagesAsync(new PageParm { key = currentUser });
+            if (post.data?.Items == null || post.data.Items.Count == 0)
+            {
+                return NotFound();
+            }
 
             return View(post.data.Items[0]);
         }
@@ -214,11 +224,17 @@ namespace lxsShop.Web.Areas.Admin.Controllers
         }
 
         [HttpPost]
+        [AllowAnonymous]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> btnLogin_Click(string tbxUserName, string tbxPassword)
         {
 
-           var ip= Get();
+           var ip = Get();
+           if (string.IsNullOrWhiteSpace(tbxUserName) || string.IsNullOrEmpty(tbxPassword))
+           {
+               ShowNotify("用户名和密码不能为空", MessageBoxIcon.Warning);
+               return UIHelper.Result();
+           }
 
            var post = await _adminUsersserverr.LoginAsync(new AdminUsers {loginName = tbxUserName.Trim(), loginPwd = tbxPassword},ip);
 
@@ -250,9 +266,19 @@ namespace lxsShop.Web.Areas.Admin.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> btnPassSubmit_Click(AdminUsers adminusers,string TextBoxOld, string TextBoxNew1)
+        public async Task<IActionResult> btnPassSubmit_Click(string TextBoxOld, string TextBoxNew1)
         {
-            adminusers.loginPwd = TextBoxOld;
+            var currentUser = User.Identity?.Name;
+            if (string.IsNullOrEmpty(currentUser))
+            {
+                return Challenge();
+            }
+
+            var adminusers = new AdminUsers
+            {
+                loginName = currentUser,
+                loginPwd = TextBoxOld
+            };
 
             var ret = await _adminUsersserverr.ModifyAsync(adminusers, TextBoxNew1);
             if (ret.statusCode == 400)
@@ -270,6 +296,7 @@ namespace lxsShop.Web.Areas.Admin.Controllers
             return UIHelper.Result();
         }
 
+        [AllowAnonymous]
         public async Task<IActionResult> LoginOut_Click()
         {
             await HttpContext.SignOutAsync();

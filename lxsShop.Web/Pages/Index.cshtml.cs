@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
@@ -67,15 +67,14 @@ namespace lxsShop.Web.Views.Home
             var bannerpost = await _bannerserver.GetPagesAsync(new PageParm{order = "DESC", field = "BannerOrder" });
             bannerList = bannerpost.data.Items;
 
-            string banner_bg="";
+            var bannerBgColors = new List<string>();
             foreach (var banner in bannerList)
             {
-                banner_bg += string.IsNullOrEmpty(banner.BackgroundColor)
-                    ? "\"rgb(239, 248, 255)\","
-                    : "\"" + banner.BackgroundColor + "\",";
+                bannerBgColors.Add(string.IsNullOrEmpty(banner.BackgroundColor)
+                    ? "rgb(239, 248, 255)"
+                    : banner.BackgroundColor);
             }
-            if (banner_bg.Length > 0) banner_bg = banner_bg.Substring(0, banner_bg.Length - 1);
-            ViewData["banner_bg"] = banner_bg;
+            ViewData["banner_bg"] = System.Text.Json.JsonSerializer.Serialize(bannerBgColors);
 
 
             #region 首页加载2个类别

@@ -1,12 +1,11 @@
-﻿using System;
+using System;
 using System.Collections;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
-using System.Reflection;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
-using System.Web;
 
 using Microsoft.Extensions.Caching.Memory;
 
@@ -62,6 +61,18 @@ namespace SqlSugar.Extensions
     public class MemoryCacheHelper
     {
         private static readonly MemoryCache Cache = new MemoryCache(new MemoryCacheOptions());
+        private static readonly ConcurrentDictionary<string, byte> CacheKeys = new ConcurrentDictionary<string, byte>();
+
+        private static MemoryCacheEntryOptions CreateEntryOptions(MemoryCacheEntryOptions options)
+        {
+            return options.RegisterPostEvictionCallback((evictedKey, _, _, _) =>
+            {
+                if (evictedKey is string keyStr)
+                {
+                    CacheKeys.TryRemove(keyStr, out _);
+                }
+            });
+        }
 
         /// <summary>
         /// 验证缓存项是否存在
@@ -91,8 +102,9 @@ namespace SqlSugar.Extensions
                 throw new ArgumentNullException(nameof(value));
 
             Cache.Set(key, value,
-                new MemoryCacheEntryOptions().SetSlidingExpiration(expiresSliding)
-                    .SetAbsoluteExpiration(expiressAbsoulte));
+                CreateEntryOptions(new MemoryCacheEntryOptions().SetSlidingExpiration(expiresSliding)
+                    .SetAbsoluteExpiration(expiressAbsoulte)));
+            CacheKeys[key] = 0;
             return Exists(key);
         }
 
@@ -111,10 +123,11 @@ namespace SqlSugar.Extensions
             if (value == null)
                 throw new ArgumentNullException(nameof(value));
 
-            Cache.Set(key, value,
-                isSliding
-                    ? new MemoryCacheEntryOptions().SetSlidingExpiration(expiresIn)
-                    : new MemoryCacheEntryOptions().SetAbsoluteExpiration(expiresIn));
+            var options = isSliding
+                ? new MemoryCacheEntryOptions().SetSlidingExpiration(expiresIn)
+                : new MemoryCacheEntryOptions().SetAbsoluteExpiration(expiresIn);
+            Cache.Set(key, value, CreateEntryOptions(options));
+            CacheKeys[key] = 0;
 
             return Exists(key);
         }
@@ -166,6 +179,7 @@ namespace SqlSugar.Extensions
             if (key == null)
                 throw new ArgumentNullException(nameof(key));
             Cache.Remove(key);
+            CacheKeys.TryRemove(key, out _);
         }
 
         /// <summary>
@@ -269,14 +283,17 @@ namespace SqlSugar.Extensions
         /// <returns></returns>
         public List<string> GetCacheKeys()
         {
-            const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
-            var entries = Cache.GetType().GetField("_entries", flags).GetValue(Cache);
-            var cacheItems = entries as IDictionary;
             var keys = new List<string>();
-            if (cacheItems == null) return keys;
-            foreach (DictionaryEntry cacheItem in cacheItems)
+            foreach (var key in CacheKeys.Keys)
             {
-                keys.Add(cacheItem.Key.ToString());
+                if (Cache.TryGetValue(key, out _))
+                {
+                    keys.Add(key);
+                }
+                else
+                {
+                    CacheKeys.TryRemove(key, out _);
+                }
             }
             return keys;
         }

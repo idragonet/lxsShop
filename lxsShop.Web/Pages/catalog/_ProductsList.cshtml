@@ -1,0 +1,88 @@
+@model lxsShop.Web.Pages.catalog.IndexModel
+
+<h2 class="title">
+    @(Model.CatName)<small>(共@(Model.GoodsCount)个产品)</small>
+</h2>
+
+<ul class="products-ul clearfix">
+
+    @if (Model.goods != null && Model.goods.Any())
+    {
+        foreach (var item in Model.goods)
+        {
+            string src = "/uploads" + item.goodsImg + "_300.jpg";
+            <li>
+                <div class="products-box">
+                    <div class="pic">
+                        <a target="_blank" href="/fa/@item.goodsId" title="@item.goodsName">
+                            <img src="@src" alt="@item.goodsName" title="@item.goodsName" class="img img-lazy">
+                        </a>
+                    </div>
+                    <div class="name">
+                        <a target="_blank" href="/fa/@item.goodsId" title="@item.goodsName">@item.goodsName</a>
+                    </div>
+                    <div class="days">@item.brandName</div>
+                </div>
+            </li>
+        }
+    }
+
+</ul>
+
+@{
+    if (Model.TotalPages > 1)
+    {
+        string urlFisrst = "/catalog/" + Model.ID + "/1";
+        string urlNow = "/catalog/" + Model.ID + "/" + Model.pages;
+
+        int Next = Convert.ToInt32(Model.pages ?? 1) + 1;
+        string urlNext = "/catalog/" + Model.ID + "/" + Next;
+
+        int Previous = Convert.ToInt32(Model.pages ?? 1) - 1;
+        string urlPrevious = "/catalog/" + Model.ID + "/" + Previous;
+
+        string urlLast = "/catalog/" + Model.ID + "/" + Model.TotalPages;
+
+        <div class="ct">
+            <ul class="pagination">
+
+                @if (Model.pages > 1)
+                {
+                    <li>
+                        <a href="@urlPrevious">上一页</a>
+                    </li>
+                    <li>
+                        <a href="@urlFisrst">1</a>
+                    </li>
+                    @if (Model.TotalPages > 2)
+                    {
+                        <li class="disabled">
+                            <span>…</span>
+                        </li>
+                    }
+                }
+
+                <li class="active">
+                    <a href="@urlNow">@Model.pages</a>
+                </li>
+
+                @if (Model.pages < Model.TotalPages)
+                {
+                    @if (Model.TotalPages > 2)
+                    {
+                        <li class="disabled">
+                            <span>…</span>
+                        </li>
+                    }
+                    <li>
+                        <a href="@urlLast">@Model.TotalPages</a>
+                    </li>
+                    <li>
+                        <a href="@urlNext">下一页</a>
+                    </li>
+                }
+
+            </ul>
+        </div>
+    }
+}

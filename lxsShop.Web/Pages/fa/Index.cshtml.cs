@@ -34,8 +34,8 @@ namespace lxsShop.Web.Pages.fa
         public long TopcatID { get; set; }
         public string TopcatName { get; set; }
 
-        public long Class1catID { get; set; }  //µ±Ç°ÉÌÆ·ÊÇÈý¼¶·ÖÀàÓÃ
-        public string Class1catName { get; set; }  //µ±Ç°ÉÌÆ·ÊÇÈý¼¶·ÖÀàÓÃ
+        public long Class1catID { get; set; }  //å½“å‰å•†å“æ˜¯ä¸‰çº§åˆ†ç±»ç”¨
+        public string Class1catName { get; set; }  //å½“å‰å•†å“æ˜¯ä¸‰çº§åˆ†ç±»ç”¨
       
         public string brandImg { get; set; }
 
@@ -45,19 +45,19 @@ namespace lxsShop.Web.Pages.fa
         {
             var post = await _goodserver.GetPagesAsync(new PageParm() {id = ID});
 
-            ViewData["Title"] = "Ã»ÓÐÕÒµ½¸Ã²úÆ·";
-            ViewData["keywords"] = "²úÆ·Àà±ð ";
+            ViewData["Title"] = "æ²¡æœ‰æ‰¾åˆ°è¯¥äº§å“";
+            ViewData["keywords"] = "äº§å“ç±»åˆ« ";
             ViewData["description"] = await _sysconfigsserver.GetKeyAsync("description");
             ViewData["Tel"] = await _sysconfigsserver.GetKeyAsync("tel");
 
             
 
-            if (post.data.Items.Count > 0)
+            if (post.data?.Items != null && post.data.Items.Count > 0)
             {
                 ViewData["Title"] = post.data.Items[0].goodsName + " - " + post.data.Items[0].catName + " - " + await _sysconfigsserver.GetKeyAsync("Title");
                 goods = post.data.Items[0];
 
-                //Í¨¹ýÉÌÆ·¹éÊô¶þ¼¶Àà±ðID»ñÈ¡µ½Ò»¼¶Àà±ðID
+                //é€šè¿‡å•†å“å½’å±žäºŒçº§ç±»åˆ«IDèŽ·å–åˆ°ä¸€çº§ç±»åˆ«ID
                 var postcat = await _goodscatsserver.GetPagesAsync(new PageParm() { limit = 1, attr =Convert.ToInt32(post.data.Items[0].goodsCatId), where = "catid" });
                 if (postcat.data.Items.Count > 0)
                 {
@@ -70,7 +70,7 @@ namespace lxsShop.Web.Pages.fa
                         parentId = postcat.data.Items[0].parentId;
                     }
 
-                    //ÏÔÊ¾3¼¶ÉÌÆ·£¬¶ÁÈ¡1¼¶·ÖÀàÃû³Æ
+                    //æ˜¾ç¤º3çº§å•†å“ï¼Œè¯»å–1çº§åˆ†ç±»åç§°
                     postcat = await _goodscatsserver.GetPagesAsync(new PageParm() { limit = 1, attr = Convert.ToInt32(parentId), where = "catid" });
                     if (postcat.data.Items.Count > 0)
                     {

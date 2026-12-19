@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -16,6 +16,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace lxsShop.Web.Areas.Admin.Controllers
 {
     [Area("Admin")]
+    [Authorize]
     public class BrandsController : lxsShop.Web.Controllers.BaseController
     {
         public IbrandsService brandsservice { get; }
@@ -105,11 +106,11 @@ namespace lxsShop.Web.Areas.Admin.Controllers
                     }
                     else
                     {
-                        fileName = fileName.Replace(":", "_").Replace(" ", "_").Replace("\\", "_").Replace("/", "_");
-                        fileName = DateTime.Now.Ticks.ToString() + "_" + fileName;
-                        brandsEdit.brandImg = fileName;
+                        string safeExt = Path.GetExtension(fileName)?.ToLowerInvariant() ?? string.Empty;
+                        string safeFileName = DateTime.Now.Ticks.ToString() + "_" + Guid.NewGuid().ToString("N").Substring(0, 8) + safeExt;
+                        brandsEdit.brandImg = safeFileName;
 
-                        using (var stream = new FileStream(PageContext.MapWebPath("~/uploads/Logo/" + fileName),
+                        using (var stream = new FileStream(PageContext.MapWebPath("~/uploads/Logo/" + safeFileName),
                             FileMode.Create))
                         {
                             filePhoto.CopyTo(stream);
@@ -183,11 +184,11 @@ namespace lxsShop.Web.Areas.Admin.Controllers
                     }
                     else
                     {
-                        fileName = fileName.Replace(":", "_").Replace(" ", "_").Replace("\\", "_").Replace("/", "_");
-                        fileName = DateTime.Now.Ticks.ToString() + "_" + fileName;
-                        brandsEdit.brandImg = fileName;
+                        string safeExt = Path.GetExtension(fileName)?.ToLowerInvariant() ?? string.Empty;
+                        string safeFileName = DateTime.Now.Ticks.ToString() + "_" + Guid.NewGuid().ToString("N").Substring(0, 8) + safeExt;
+                        brandsEdit.brandImg = safeFileName;
 
-                        using (var stream = new FileStream(PageContext.MapWebPath("~/uploads/Logo/" + fileName),
+                        using (var stream = new FileStream(PageContext.MapWebPath("~/uploads/Logo/" + safeFileName),
                             FileMode.Create))
                         {
                             filePhoto.CopyTo(stream);

@@ -1,7 +1,6 @@
-﻿using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc;
 using System;
 using System.Collections.Generic;
-using System.Drawing;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
@@ -18,6 +17,7 @@ using Microsoft.AspNetCore.Http;
 namespace lxsShop.Web.Areas.Admin.Controllers
 {
     [Area("Admin")]
+    [Authorize]
     public class BannerController : lxsShop.Web.Controllers.BaseController
     {
 
@@ -118,16 +118,15 @@ namespace lxsShop.Web.Areas.Admin.Controllers
                     }
                     else
                     {
-                        string fileExt = Path.GetExtension(filePhoto.FileName);
+                        string safeExt = Path.GetExtension(filePhoto.FileName)?.ToLowerInvariant() ?? string.Empty;
                         string fileDir = Path.Combine(PageContext.MapWebPath("~/uploads/"),
                             DateTime.Now.ToString("yyyyMM"));
                         if (!Directory.Exists(fileDir))
                         {
                             Directory.CreateDirectory(fileDir);
                         }
-
-                        string newFileName = DateTime.Now.ToString("yyyyMMddHHmmssfff") + fileExt;
-                     
+                        string newFileName = DateTime.Now.ToString("yyyyMMddHHmmssfff") + "_" + Guid.NewGuid().ToString("N").Substring(0, 8) + safeExt;
+                      
                         filePath = Path.Combine(fileDir, newFileName);
                         using (var stream = new FileStream(filePath, FileMode.Create))
                         {
@@ -148,8 +147,7 @@ namespace lxsShop.Web.Areas.Admin.Controllers
                 //自动获取颜色
                 if (string.IsNullOrEmpty(bannerview.BackgroundColor))
                 {
-                    Color color = new Bitmap(filePath).GetPixel(5, 5);
-                    banner.BackgroundColor = ColorTranslator.ToHtml(color);
+                    banner.BackgroundColor = ThumbnailImage.GetPixelHexColor(filePath, 5, 5);
                 }
                 else
                 {
@@ -182,11 +180,14 @@ namespace lxsShop.Web.Areas.Admin.Controllers
         #region 编辑
 
 
-        [Authorize]
         public async Task<IActionResult> Edit(int id)
         {
             var post = await _bannerserver.GetPagesAsync(new PageParm { id = id });
-            var result = post.data.Items.MapTo<List<bannerViewModel>>();
+            var result = post.data?.Items.MapTo<List<bannerViewModel>>();
+            if (result == null || result.Count == 0)
+            {
+                return Content("无效参数！");
+            }
 
             return View(result[0]);
         }
@@ -223,7 +224,8 @@ namespace lxsShop.Web.Areas.Admin.Controllers
                             Directory.CreateDirectory(fileDir);
                         }
 
-                        string newFileName = DateTime.Now.ToString("yyyyMMddHHmmssfff") + fileExt;
+                        string safeExt = Path.GetExtension(filePhoto.FileName)?.ToLowerInvariant() ?? string.Empty;
+                        string newFileName = DateTime.Now.ToString("yyyyMMddHHmmssfff") + "_" + Guid.NewGuid().ToString("N").Substring(0, 8) + safeExt;
                         string filePath = Path.Combine(fileDir, newFileName);
                         using (var stream = new FileStream(filePath, FileMode.Create))
                         {

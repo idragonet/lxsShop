@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text;
@@ -14,6 +14,14 @@ namespace lxsShop.NewServices.Implements
 {
    public class sys_configsServer : BaseService<sys_configs>, Isys_configsServer
     {
+        private static readonly IReadOnlyDictionary<string, string> AllowedSortColumns =
+            new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["ID"] = "ID",
+                ["fieldCode"] = "fieldCode",
+                ["fieldValue"] = "fieldValue"
+            };
+
         public async Task<string> GetKeyAsync(string parm)
         {
             try
@@ -88,9 +96,10 @@ namespace lxsShop.NewServices.Implements
             var res = new ApiResult<Page<sys_configs>>() { statusCode = (int)ApiEnum.Error };
             try
             {
+                var safeOrderBy = SqlOrderByGuard.BuildOrderBy(parm.field, parm.order, AllowedSortColumns);
                 res.data = await Db.Queryable<sys_configs>()
                     .WhereIF(parm.id != 0, g => g.ID == parm.id)
-                    .OrderByIF(!string.IsNullOrEmpty(parm.field), parm.field + " " + parm.order)
+                    .OrderByIF(!string.IsNullOrEmpty(safeOrderBy), safeOrderBy)
                     .ToPageAsync(parm.page, parm.limit);
 
                 res.statusCode = (int)ApiEnum.Status;

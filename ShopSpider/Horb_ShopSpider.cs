@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text;
@@ -24,10 +24,10 @@ namespace Horb_ShopSpider
 
             var configure = new ConfigurationBuilder().SetBasePath(Directory.GetCurrentDirectory()).AddJsonFile("appsettings.json").Build();
             string readPicspath = configure["readPicspath"];
-            if (string.IsNullOrEmpty(readPicspath)) new Exception("请在appsettings.json设置爬虫图片路径：readPicspath");
+            if (string.IsNullOrEmpty(readPicspath)) throw new Exception("请在appsettings.json设置爬虫图片路径：readPicspath");
 
             string savePicspath = configure["savePicspath"];
-            if (string.IsNullOrEmpty(readPicspath)) new Exception("请在appsettings.json设置保存图片路径：savePicspath");
+            if (string.IsNullOrEmpty(savePicspath)) throw new Exception("请在appsettings.json设置保存图片路径：savePicspath");
 
 
 

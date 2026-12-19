@@ -1,4 +1,4 @@
-﻿@page
+@page
 @model lxsShop.Web.Views.Home.IndexModel
 @{ //ViewData["Title"] = "FytERP管理系统";
     Layout = "Shared/_Layout";
@@ -209,6 +209,6 @@
             var SSID = 'p0aaqfjqvn9el5po2q8qbr6626';
         </script>
         <script src="/Static/js/forrun.min.js?v=ae9e0a639c"></script>
-        <script>var banner_bg = [@Html.Raw(ViewData["banner_bg"])];</script>
+        <script>var banner_bg = @Html.Raw(ViewData["banner_bg"]);</script>
         <script src="/Static/js/index.min.js?v=90058d336a"></script>
     }

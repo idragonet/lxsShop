@@ -1,4 +1,5 @@
-﻿@page "{ID:int=95}/{pages:int?}" 
+@page "{ID:int=95}/{pages:int?}"
+@using System.Text.Encodings.Web
 @model lxsShop.Web.Pages.catalog.IndexModel
 @{
     Layout = "Shared/_Layout";
@@ -105,7 +106,7 @@
 <div class="page-main">
 <div class="mb20 clearfix">
     <img src="/Static/images/am-l.png" alt="快速交期" class="fl">
-    <a class="fr" href="#" onclick="alert('@Html.Raw(Model.纸质产品目录)'); return false;" rel="nofollow">
+    <a class="fr" href="#" onclick="alert('@JavaScriptEncoder.Default.Encode(Model.纸质产品目录 ?? string.Empty)'); return false;" rel="nofollow">
         <img src="/Static/images/am-r.png" alt="产品选型目录免费送">
     </a>
 </div>
@@ -213,123 +214,9 @@
                 </div>
             </div>*@
 
-@{
-    <div class="products-list" id="products_list">
-        <h2 class="title">
-            @(Model.CatName)<small>(共@(Model.GoodsCount)个产品)</small>
-        </h2>
-
-        <ul class="products-ul clearfix">
-
-            @if (Model.goods.Any())
-            {
-                foreach (var item in Model.goods)
-                {
-                    string src = "/uploads" + item.goodsImg + "_300.jpg";
-                    <li>
-                        <div class="products-box">
-                            <div class="pic">
-                                <a target="_blank" href="/fa/@item.goodsId" title="@item.goodsName">
-                                    <img src="@src" alt="@item.goodsName" title="@item.goodsName" class="img img-lazy">
-                                </a>
-                            </div>
-                            <div class="name">
-                                <a target="_blank" href="/fa/@item.goodsId" title="@item.goodsName">@item.goodsName</a>
-                            </div>
-                            <div class="days">@item.brandName</div>
-                        </div>
-                    </li>
-                }
-            }
-
-            @*<li>
-                <div class="products-box">
-                    <div class="pic"><a target="_blank" href="/fa/1463.html" title="50D系列 半封闭SATA丝杆模组滑台 05/10导程 行程100~800"><img src="/Public/upload/fa/thumb/1463/150_150.jpeg" alt="50D系列 半封闭SATA丝杆模组滑台 05/10导程 行程100~800" title="50D系列 半封闭SATA丝杆模组滑台 05/10导程 行程100~800" class="img img-lazy"></a></div>
-                    <div class="name"><a target="_blank" href="/fa/1463.html" title="50D系列 半封闭SATA丝杆模组滑台 05/10导程 行程100~800">50D系列 半封闭SATA丝杆模组滑台 05/10导程 行程100~800</a></div>
-                    <div class="days">SATA</div>
-                </div>
-            </li>
-
-
-            <li>
-                <div class="products-box">
-                    <div class="pic"><a target="_blank" href="/fa/1464.html" title="60D系列 SATA滚珠丝杆模组 05/10导程 100~800mm行程"><img src="/Public/upload/fa/thumb/1464/150_150.jpeg" alt="60D系列 SATA滚珠丝杆模组 05/10导程 100~800mm行程" title="60D系列 SATA滚珠丝杆模组 05/10导程 100~800mm行程" class="img img-lazy"></a></div>
-                    <div class="name"><a target="_blank" href="/fa/1464.html" title="60D系列 SATA滚珠丝杆模组 05/10导程 100~800mm行程">60D系列 SATA滚珠丝杆模组 05/10导程 100~800mm行程</a></div>
-                    <div class="days">SATA</div>
-                </div>
-            </li>*@
-
-        </ul>
-
-        @{
-            if (Model.TotalPages > 1)
-            {
-                string urlFisrst = "/catalog/" + Model.ID + "/1";
-                string urlNow = "/catalog/" + Model.ID + "/" + Model.pages;
-
-                int Next = Convert.ToInt16(Model.pages) + 1;
-                string urlNext = "/catalog/" + Model.ID + "/" + Next;
-
-                int Previous = Convert.ToInt16(Model.pages) - 1;
-                string urlPrevious = "/catalog/" + Model.ID + "/" + Previous;
-
-                string urlLast = "/catalog/" + Model.ID + "/" + Model.TotalPages;
-
-                <div class="ct">
-                    <ul class="pagination">
-
-                        @if (Model.pages > 1)
-                        {
-                            <li>
-                                <a href="@urlPrevious">上一页</a>
-                            </li>
-                            <li>
-                                <a href="@urlFisrst">1</a>
-                            </li>
-                            @if (Model.TotalPages > 2)
-                            {
-                                <li class="disabled">
-                                    <span>…</span>
-                                </li>
-                            }
-                        }
-
-                        <li class="active">
-                            <a href="@urlNow">@Model.pages</a>
-                        </li>
-
-                        @if (Model.pages < Model.TotalPages)
-                        {
-                            @if (Model.TotalPages > 2)
-                            {
-                                <li class="disabled">
-                                    <span>…</span>
-                                </li>
-                            }
-                            <li>
-                                <a href="@urlLast">@Model.TotalPages</a>
-                            </li>
-                            <li>
-                                <a href="@urlNext">下一页</a>
-                            </li>
-                        }
-
-                    </ul>
-                </div>
-            }
-        }
-
-        @*<div class="ct">
-                    <ul class="pagination">
-                        <li class="active"><a href="/catalog/sata-299/?p=1">1</a></li>
-                        <li><a href="/catalog/sata-299/?p=2">2</a></li>
-                        <li><a href="/catalog/sata-299/?p=2">下一页</a></li>
-                    </ul>
-                </div>*@
-
-
-    </div>
-}
+<div class="products-list" id="products_list">
+    @await Html.PartialAsync("_ProductsList", Model)
+</div>
 
 
 </div>

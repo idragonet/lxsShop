@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Text;
 using System.Threading.Tasks;
@@ -12,6 +12,16 @@ namespace lxsShop.NewServices.Implements
     public class brandsServer : BaseService<brands>, IbrandsServer
     {
 
+
+        private static readonly IReadOnlyDictionary<string, string> AllowedSortColumns =
+            new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["brandId"] = "brandId",
+                ["brandName"] = "brandName",
+                ["brandImg"] = "brandImg",
+                ["brandDesc"] = "brandDesc",
+                ["CreateDate"] = "CreateDate"
+            };
 
         /// <summary>
         /// 添加
@@ -49,7 +59,7 @@ namespace lxsShop.NewServices.Implements
         public async Task<ApiResult<string>> DeleteAsync(string parm)
         {
             var list = Utils.StrToListString(parm);
-            var isok = await Db.Deleteable<goods_cats>().Where(m => list.Contains(m.catId.ToString())).ExecuteCommandAsync();
+            var isok = await Db.Deleteable<brands>().Where(m => list.Contains(m.brandId.ToString())).ExecuteCommandAsync();
 
 
             var res = new ApiResult<string>
@@ -71,9 +81,10 @@ namespace lxsShop.NewServices.Implements
             var res = new ApiResult<Page<brands>>() { statusCode = (int)ApiEnum.Error };
             try
             {
+                var safeOrderBy = SqlOrderByGuard.BuildOrderBy(parm.field, parm.order, AllowedSortColumns);
                 res.data = await Db.Queryable<brands>()
                     .WhereIF(!string.IsNullOrEmpty(parm.key), m => m.brandId == Convert.ToInt64(parm.key))
-                    .OrderByIF(!string.IsNullOrEmpty(parm.field), parm.field + " " + parm.order)
+                    .OrderByIF(!string.IsNullOrEmpty(safeOrderBy), safeOrderBy)
                     .ToPageAsync(parm.page, parm.limit);
 
                 res.statusCode = (int)ApiEnum.Status;

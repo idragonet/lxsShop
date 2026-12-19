@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
@@ -18,6 +18,7 @@ namespace lxsShop.Web.Areas.Admin.Controllers
 {
 
     [Area("Admin")]
+    [Authorize]
     public class ArticleController : Controller
     {
         
@@ -108,7 +109,7 @@ namespace lxsShop.Web.Areas.Admin.Controllers
                 // 下拉列表的顶级节点值为-1
 
                 articlesEdit.CreateDate = DateTime.Now;
-                articlesEdit.articleContent = text;
+                articlesEdit.articleContent = HtmlSanitizerHelper.Sanitize(text);
 
                 ArticleRepository.Update(articlesEdit);
 
@@ -142,19 +143,19 @@ namespace lxsShop.Web.Areas.Admin.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public ActionResult ArticleNew_btnSaveClose_Click(
+        public async Task<ActionResult> ArticleNew_btnSaveClose_Click(
             [Bind(include:"articleTitle,catId")]
             articles articles, string text)
         {
             if (ModelState.IsValid)
             {
                 articles.CreateDate = DateTime.Now;
-                articles.articleContent = text;
+                articles.articleContent = HtmlSanitizerHelper.Sanitize(text);
                 articles.isShow = 1;
 
                 //ArticleRepository.Insert(articles);
 
-                _articlesServer.AddAsync(articles);
+                await _articlesServer.AddAsync(articles);
 
                 // 关闭本窗体（触发窗体的关闭事件）
                 ActiveWindow.HidePostBack();

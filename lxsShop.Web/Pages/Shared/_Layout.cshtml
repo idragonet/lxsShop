@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html>
 <head>
     <meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
@@ -8,9 +8,9 @@
     <meta name="viewport" content="width=1200,user-scalable=yes">
     <meta name="renderer" content="webkit">
 
-    <title>@Html.Raw(ViewData["Title"])</title>
-    <meta name="keywords" content="@Html.Raw(ViewData["keywords"])" />
-    <meta name="description" content="@Html.Raw(ViewData["description"])" />
+    <title>@ViewData["Title"]</title>
+    <meta name="keywords" content="@ViewData["keywords"]" />
+    <meta name="description" content="@ViewData["description"]" />
 
     <link rel="stylesheet" href="/Static/css/public.min.css" type="text/css">
     @await RenderSectionAsync("Css", required: false)

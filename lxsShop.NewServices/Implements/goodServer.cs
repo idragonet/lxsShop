@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Text;
 using System.Threading.Tasks;
@@ -14,6 +14,23 @@ namespace lxsShop.NewServices.Implements
 {
     public class goodServer : BaseService<goods>, IgoodServer
     {
+        private static readonly IReadOnlyDictionary<string, string> AllowedSortColumns =
+            new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["goodsId"] = "goodsId",
+                ["goodsSn"] = "goodsSn",
+                ["goodsName"] = "goodsName",
+                ["goodsImg"] = "goodsImg",
+                ["isRecom"] = "isRecom",
+                ["isNew"] = "isNew",
+                ["brandId"] = "brandId",
+                ["brandName"] = "brandName",
+                ["goodsCatId"] = "goodsCatId",
+                ["catName"] = "catName",
+                ["CreateDate"] = "CreateDate",
+                ["ordering"] = "ordering"
+            };
+
         /// <summary>
         /// 添加
         /// </summary>
@@ -129,6 +146,8 @@ namespace lxsShop.NewServices.Implements
                 else
                 {
 
+                    var safeOrderBy = SqlOrderByGuard.BuildOrderBy(param.field, param.order, AllowedSortColumns);
+
                     res.data = await Db.Queryable<goods, goods_cats, brands>((g, gc, b) => new
                             JoinQueryInfos(JoinType.Left, g.goodsCatId == gc.catId
                                 , JoinType.Left, g.brandId == b.brandId))
@@ -144,7 +163,7 @@ namespace lxsShop.NewServices.Implements
                         //  .OrderByIF(param.attr == 1, (b, m, g) => b.AddTime, OrderByType.Desc)  //热门排序
                         //   .OrderBy((g, gc, b) => g.CreateDate, OrderByType.Desc)
                         //  .OrderByIF(param.order.ToUpper() == "DESC", g => g.CreateDate, param.order.ToUpper())
-                        .OrderByIF(!string.IsNullOrEmpty(param.field), param.field)
+                        .OrderByIF(!string.IsNullOrEmpty(safeOrderBy), safeOrderBy)
                         .Select((g, gc, b) => new goodsViewModel()
                         {
                             goodsId = g.goodsId,

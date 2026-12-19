@@ -4,15 +4,11 @@ using System.Linq;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using Entitys;
-using HtmlAgilityPack;
 using lxsShop.NewServices;
 using lxsShop.NewServices.Interfaces;
 using lxsShop.ViewModel;
 using lxsShop.Web.Extension;
-using Masuit.Tools;
-using Microsoft.AspNetCore.Html;
 using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Http.Extensions;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 
@@ -62,26 +58,15 @@ namespace lxsShop.Web.Pages.search
 
         public async Task<IActionResult> OnGetAsync(string keyword)
         {
-            keyword = Regex.Replace(keyword, @"<[^>]*>", String.Empty);//·ÀÖ¹XSS¹¥»÷
+            keyword = Regex.Replace(keyword ?? string.Empty, @"<[^>]*>", String.Empty);//é˜²æ­¢XSSæ”»å‡»
+            this.keyword = keyword;
 
-            if (pages == null) pages = 1;
+            if (pages == null || pages < 1) pages = 1;
 
-            if (IsAjax(HttpContext.Request))
-            {
-                var web = new HtmlWeb();
-                var doc = web.Load(Request.GetDisplayUrl());
-                var titleNode = doc.DocumentNode.SelectSingleNode("//div[@id='products_list']");
-                return Content(titleNode.InnerHtml);
-            }
-
-            ViewData["Title"] = string.Format("ËÑË÷'{0}'Ïà¹Ø²úÆ·", keyword);
-            
             ViewData["keywords"] = await _sysconfigsserver.GetKeyAsync("keywords");
             ViewData["description"] = await _sysconfigsserver.GetKeyAsync("description");
 
-            ViewData["Title"] = string.Format("ËÑË÷'{0}'Ïà¹Ø²úÆ·", keyword) + " - " + await _sysconfigsserver.GetKeyAsync("Title");
-
-
+            ViewData["Title"] = string.Format("æœç´¢'{0}'ç›¸å…³äº§å“", keyword) + " - " + await _sysconfigsserver.GetKeyAsync("Title");
 
             var post = await _goodscatsserver.GetPagesAsync(new PageParm() { limit = 20, attr = 0, where = "parentId" });
             goods_cats_top1 = AutoMapperHelper.MapTo<List<goods_catsViewModel>>(post.data.Items);
@@ -89,32 +74,37 @@ namespace lxsShop.Web.Pages.search
             var post2 = await _goodscatsserver.GetPagesAsync(new PageParm() { limit = 200 });
             goods_cats = AutoMapperHelper.MapTo<List<goods_catsViewModel>>(post2.data.Items);
 
-            
+            int currentPageInt = Math.Max(1, pages.Value);
             var postgoods = await _goodserver.GetPagesAsync(new PageParm()
             {
-                limit = 16, page = Convert.ToInt16(pages), key   = keyword, where = "search" 
+                limit = 16, page = currentPageInt, key = keyword, where = "search"
                 ,attr = CatID
             });
-            goods = AutoMapperHelper.MapTo<List<goodsViewModel>>(postgoods.data.Items);
+            var items = postgoods.data?.Items ?? new List<goodsViewModel>();
+            goods = AutoMapperHelper.MapTo<List<goodsViewModel>>(items);
 
-            GoodsCount = $"(¹²{postgoods.data.TotalItems}¸ö²úÆ·)";
-            TotalPages = postgoods.data.TotalPages;
-            CurrentPage = postgoods.data.CurrentPage;
+            GoodsCount = $"(å…±{postgoods.data?.TotalItems ?? 0}ä¸ªäº§å“)";
+            TotalPages = postgoods.data?.TotalPages ?? 0;
+            CurrentPage = postgoods.data?.CurrentPage ?? currentPageInt;
 
+            //è¯»å–æœç´¢æ‰¾åˆ°çš„ç±»åˆ«
+            var goodscaID = items.Select(c => c.goodsCatId).Distinct().ToList();
+            if (goodscaID.Count > 0)
+            {
+                var post_getgoodscat = await _goodscatsserver.GetPagesAsync(new PageParm() { limit = 100, IdList = goodscaID, where = "getgoodscat" });
+                goodscatsLeft = post_getgoodscat.data?.Items ?? new List<goods_cats>();
+            }
+            else
+            {
+                goodscatsLeft = new List<goods_cats>();
+            }
 
-            //¶ÁÈ¡ËÑË÷ÕÒµ½µÄÀà±ð
-            var goodscat = postgoods.data.Items.DistinctBy(c => c.goodsCatId).ToList();
-            var goodscaID= goodscat.Select(c => c.goodsCatId).ToList();
+            if (IsAjax(HttpContext.Request))
+            {
+                return Partial("_ProductsList", this);
+            }
 
-
-            //  .DistinctBy(c => c.Email).ToList();
-            var post_getgoodscat = await _goodscatsserver.GetPagesAsync(new PageParm() { limit = 100,IdList  = goodscaID, where = "getgoodscat" });
-            goodscatsLeft = post_getgoodscat.data.Items;
-
-
-
-
-            return null;
+            return Page();
         }
 
         public static bool IsAjax(HttpRequest req)

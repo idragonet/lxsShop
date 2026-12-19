@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -9,6 +9,13 @@ namespace lxsShop.NewServices
 
     public class Utils
     {
+        private static readonly Encoding Gb2312Encoding;
+
+        static Utils()
+        {
+            Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
+            Gb2312Encoding = Encoding.GetEncoding("GB2312");
+        }
         /// <summary>
         /// 生成随机字母字符串(数字字母混和)
         /// </summary>
@@ -113,7 +120,7 @@ namespace lxsShop.NewServices
             {
                 return str;
             }
-            byte[] sourceArray = Encoding.Default.GetBytes(pSrcString);
+            byte[] sourceArray = Gb2312Encoding.GetBytes(pSrcString);
             if (sourceArray.Length <= pStartIndex)
             {
                 return str;
@@ -154,7 +161,7 @@ namespace lxsShop.NewServices
             }
             destinationArray = new byte[num2];
             Array.Copy(sourceArray, pStartIndex, destinationArray, 0, num2);
-            return (Encoding.Default.GetString(destinationArray) + pTailString);
+            return (Gb2312Encoding.GetString(destinationArray) + pTailString);
         }
         #endregion
 
@@ -198,7 +205,7 @@ namespace lxsShop.NewServices
                     break;
             }
             //如果截过则加上半个省略号 
-            byte[] mybyte = System.Text.Encoding.Default.GetBytes(inputString);
+            byte[] mybyte = Gb2312Encoding.GetBytes(inputString);
             if (mybyte.Length > len)
                 tempString += "…";
             return tempString;
@@ -241,19 +248,27 @@ namespace lxsShop.NewServices
         /// <returns>单个大写字母</returns>
         public static string GetCharSpellCode(string CnChar)
         {
+            if (string.IsNullOrEmpty(CnChar))
+            {
+                return string.Empty;
+            }
             long iCnChar;
-            byte[] ZW = Encoding.Default.GetBytes(CnChar);
+            byte[] ZW = Gb2312Encoding.GetBytes(CnChar);
 
             //如果是字母，则直接返回首字母
             if (ZW.Length == 1)
             {
                 return CutString(CnChar.ToUpper(), 1);
             }
-            else
+            else if (ZW.Length >= 2)
             {
                 int i1 = (short)(ZW[0]);
                 int i2 = (short)(ZW[1]);
                 iCnChar = i1 * 256 + i2;
+            }
+            else
+            {
+                return "?";
             }
             // iCnChar match the constant
             if ((iCnChar >= 45217) && (iCnChar <= 45252))
@@ -362,12 +377,12 @@ namespace lxsShop.NewServices
         public static string GetIp()
         {
             HttpContextAccessor _context = new HttpContextAccessor();
-            var ip = _context.HttpContext.Request.Headers["X-Forwarded-For"].ToString();
-            if (string.IsNullOrEmpty(ip))
+            var httpContext = _context.HttpContext;
+            if (httpContext == null)
             {
-                ip = _context.HttpContext.Connection.RemoteIpAddress.ToString();
+                return string.Empty;
             }
-            return ip;
+            return httpContext.Connection?.RemoteIpAddress?.ToString() ?? string.Empty;
         }
         #endregion
 
@@ -379,7 +394,7 @@ namespace lxsShop.NewServices
         public static string GetUrl()
         {
             HttpContextAccessor _context = new HttpContextAccessor();
-            return _context.HttpContext.Request.Path.ToString();
+            return _context.HttpContext?.Request?.Path.ToString() ?? string.Empty;
         }
         #endregion
 

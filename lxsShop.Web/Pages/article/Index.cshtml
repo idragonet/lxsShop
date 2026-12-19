@@ -1,4 +1,5 @@
-﻿@page "{ID}"
+@page "{ID}"
+@using lxsShop.Web.Extension
 @model lxsShop.Web.Pages.article.IndexModel
 @{
     Layout = "Shared/_Layout";
@@ -22,7 +23,7 @@
             <h1 class="article-detail-title">@Model._articles.articleTitle</h1>
             @* <p class="article-detail-info">发布日期:@Model._articles.CreateDate</p> *@
             <div class="article-detail-content">
-                @Html.Raw(Model._articles.articleContent)
+                @Html.Raw(HtmlSanitizerHelper.Sanitize(Model._articles.articleContent))
             </div>
         }
         else
